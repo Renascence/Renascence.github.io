@@ -143,12 +143,12 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">20</span>
+          <span class="site-state-item-count">21</span>
           <span class="site-state-item-name">日志</span>
         </a>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">10</span>
+        <span class="site-state-item-count">11</span>
         <span class="site-state-item-name">标签</span>
       </div>
   </nav>
@@ -170,6 +170,107 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://renascence.github.io/2026/12/11/code-up-%E9%98%BF%E9%87%8C%E4%BA%91-ecs-ci-cd%E5%AE%9E%E8%B7%B5/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Logging">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Logging的博客">
+      <meta itemprop="description" content="讲道理此处应有描述，可是我不讲道理。">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Logging的博客">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/12/11/code-up-%E9%98%BF%E9%87%8C%E4%BA%91-ecs-ci-cd%E5%AE%9E%E8%B7%B5/" class="post-title-link" itemprop="url">Codeup + 阿里云 ECS 的 CI/CD 实践</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-11 13:07:05 / 修改时间：13:40:51" itemprop="dateCreated datePublished" datetime="2026-12-11T13:07:05+08:00">2026-12-11</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>先吐槽一句阿里云 ECS 的定价：第一年 99，第二年 300 多，第三年 600 多。老机器不打算续费了，正好趁迁移到新的 99 元服务器，把部署流程也一起重做一遍。</p>
+<h2 id="之前的部署方式"><a href="#之前的部署方式" class="headerlink" title="之前的部署方式"></a>之前的部署方式</h2><p>Codeup 流水线跑完之后，直接 SSH 到服务器上执行脚本：拉最新代码 → 安装依赖 → 打包 → <code>systemctl restart</code> 重启服务。</p>
+<p>问题很明显——构建这一步压在了生产机上。<code>npm install</code> 和 <code>next build</code> 期间 CPU、内存被吃满，服务响应肉眼可见地变慢，一次发布的中断时长完全取决于机器性能，机器越差拖得越久。</p>
+<h2 id="现在的部署方式"><a href="#现在的部署方式" class="headerlink" title="现在的部署方式"></a>现在的部署方式</h2><p>把构建挪进流水线，服务器只负责接收产物：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">Codeup 流水线</span><br><span class="line">  ├─ 安装依赖</span><br><span class="line">  ├─ 构建（npm run build）</span><br><span class="line">  ├─ 收拢产物 → 打成 package.tgz</span><br><span class="line">  └─ 推送到 ECS 主机</span><br><span class="line">        └─ 解压 → pm2 重启</span><br></pre></td></tr></table></figure>
+
+<p>这样改有两个直接收益：</p>
+<ul>
+<li>服务器不再拉代码、不再执行构建，发布期间的服务中断时间从「几分钟」压缩到「几秒」；</li>
+<li>用 pm2 代替 systemctl，看日志、看进程状态、做进程守护都顺手得多。</li>
+</ul>
+<h2 id="一、流水线里的打包步骤"><a href="#一、流水线里的打包步骤" class="headerlink" title="一、流水线里的打包步骤"></a>一、流水线里的打包步骤</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">npm run build</span><br><span class="line">npm prune --omit=dev</span><br><span class="line"></span><br><span class="line"><span class="built_in">rm</span> -rf output &amp;&amp; <span class="built_in">mkdir</span> -p output</span><br><span class="line"><span class="built_in">mv</span> .next public node_modules package.json package-lock.json next.config.ts tsconfig.json deploy output/</span><br></pre></td></tr></table></figure>
+
+<p><code>npm prune --omit=dev</code> 先把 devDependencies 剔掉，避免把 webpack、typescript 这类只在构建期需要的依赖一起搬到服务器上。接着把所有运行时需要的东西收拢到 <code>output/</code> 目录，后续由流水线以这个目录为产物打成 <code>package.tgz</code> 分发到主机。</p>
+<h2 id="二、主机部署脚本"><a href="#二、主机部署脚本" class="headerlink" title="二、主机部署脚本"></a>二、主机部署脚本</h2><p>这段脚本配在流水线的「主机部署」步骤里，由 Codeup 在已关联的 ECS 上直接执行。因为测试环境和正式环境跑在同一台机器上，所以靠环境变量区分目录和端口：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#!/bin/bash</span></span><br><span class="line"><span class="built_in">set</span> -e</span><br><span class="line"></span><br><span class="line"><span class="built_in">export</span> NVM_DIR=<span class="string">&quot;<span class="variable">$HOME</span>/.nvm&quot;</span></span><br><span class="line">[ -s <span class="string">&quot;<span class="variable">$NVM_DIR</span>/nvm.sh&quot;</span> ] &amp;&amp; \. <span class="string">&quot;<span class="variable">$NVM_DIR</span>/nvm.sh&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="built_in">export</span> APP_DIR=<span class="string">&quot;/home/crm/app&quot;</span></span><br><span class="line"><span class="built_in">export</span> PACKAGE_PATH=<span class="string">&quot;/home/crm/package.tgz&quot;</span></span><br><span class="line"><span class="built_in">export</span> BACKUP_DIR=<span class="string">&quot;/home/crm/backup&quot;</span></span><br><span class="line"><span class="built_in">export</span> LOG_DIR=<span class="string">&quot;/home/crm/logs&quot;</span></span><br><span class="line"><span class="built_in">export</span> APP_NAME=<span class="string">&quot;crm-app&quot;</span></span><br><span class="line"><span class="built_in">export</span> APP_PORT=<span class="string">&#x27;3000&#x27;</span></span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="comment"># 首次部署需要先解压出 deploy.sh；后续部署 deploy.sh 会自己处理</span></span><br><span class="line"><span class="keyword">if</span> [ ! -f <span class="string">&quot;<span class="variable">$APP_DIR</span>/deploy/deploy.sh&quot;</span> ]; <span class="keyword">then</span></span><br><span class="line">  <span class="built_in">mkdir</span> -p <span class="variable">$APP_DIR</span></span><br><span class="line">  tar zxvf <span class="variable">$PACKAGE_PATH</span> -C <span class="variable">$APP_DIR</span>/</span><br><span class="line"><span class="keyword">fi</span></span><br><span class="line"></span><br><span class="line"><span class="built_in">cd</span> <span class="variable">$APP_DIR</span></span><br><span class="line">sh deploy/deploy.sh</span><br></pre></td></tr></table></figure>
+
+<p>注意中间那个 <code>if</code>：它解决的是「鸡生蛋」问题——首次部署时服务器上还没有部署脚本，得先解压一次把 <code>deploy/deploy.sh</code> 放上去；之后脚本已经在机器上，就交给它自己完成后续动作。顺带一提，加载 nvm 也是必须的，非交互式 shell 里没有 nvm 环境，pm2 和 node 都找不到。</p>
+<h2 id="三、仓库内的-deploy-sh"><a href="#三、仓库内的-deploy-sh" class="headerlink" title="三、仓库内的 deploy.sh"></a>三、仓库内的 deploy.sh</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#!/bin/bash</span></span><br><span class="line"><span class="built_in">set</span> -e</span><br><span class="line"></span><br><span class="line"><span class="comment"># 1. 删除旧版本（先离开目录，避免 process.cwd 失效）</span></span><br><span class="line"><span class="built_in">cd</span> /tmp</span><br><span class="line"><span class="built_in">rm</span> -rf <span class="variable">$APP_DIR</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 2. 解压新版本</span></span><br><span class="line"><span class="built_in">mkdir</span> -p <span class="variable">$APP_DIR</span></span><br><span class="line">tar zxvf <span class="variable">$PACKAGE_PATH</span> -C <span class="variable">$APP_DIR</span>/</span><br><span class="line"><span class="built_in">cd</span> <span class="variable">$APP_DIR</span></span><br><span class="line">npm install-scripts approve sharp</span><br><span class="line">npm install-scripts approve core-js</span><br><span class="line">npm install --production</span><br><span class="line"></span><br><span class="line"><span class="comment"># 3. 清理 pm2 日志（按需开启）</span></span><br><span class="line"><span class="comment"># pm2 flush</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 4. 重启服务</span></span><br><span class="line">pm2 startOrReload deploy/ecosystem.config.js</span><br><span class="line">pm2 save</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;部署完成&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>几个细节值得说明：</p>
+<ul>
+<li>第一行 <code>cd /tmp</code> 不是随便写的。如果当前工作目录就在 <code>$APP_DIR</code> 里，<code>rm -rf $APP_DIR</code> 之后 cwd 会失效，后续所有相对路径都会报错。</li>
+<li>解压完补一次依赖安装，是为了让 <code>sharp</code>、<code>core-js</code> 这类带原生二进制或 postinstall 的包与服务器环境对齐。</li>
+<li>用 <code>startOrReload</code> 而不是 <code>restart</code>：进程不存在时它等同于 start，存在则平滑 reload，脚本可以反复执行而不会因为「进程没启动过」失败。</li>
+<li><code>pm2 save</code> 别漏，否则机器重启后进程列表会丢。</li>
+</ul>
+<h2 id="四、pm2-配置"><a href="#四、pm2-配置" class="headerlink" title="四、pm2 配置"></a>四、pm2 配置</h2><figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> path = <span class="built_in">require</span>(<span class="string">&#x27;path&#x27;</span>);</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="variable constant_">APP_ROOT</span> = process.<span class="property">env</span>.<span class="property">APP_ROOT</span> || <span class="string">&#x27;/home/crm/cicdtest&#x27;</span>;</span><br><span class="line"><span class="keyword">const</span> <span class="variable constant_">APP_NAME</span> = process.<span class="property">env</span>.<span class="property">APP_NAME</span> || <span class="string">&#x27;myapp&#x27;</span>;</span><br><span class="line"><span class="keyword">const</span> <span class="variable constant_">APP_PORT</span> = process.<span class="property">env</span>.<span class="property">APP_PORT</span> || <span class="string">&#x27;3000&#x27;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="variable constant_">CURRENT</span> = <span class="variable constant_">APP_ROOT</span>;</span><br><span class="line"></span><br><span class="line"><span class="variable language_">module</span>.<span class="property">exports</span> = &#123;</span><br><span class="line">  <span class="attr">apps</span>: [</span><br><span class="line">    &#123;</span><br><span class="line">      <span class="attr">name</span>: <span class="variable constant_">APP_NAME</span>,</span><br><span class="line">      <span class="attr">cwd</span>: <span class="variable constant_">CURRENT</span>,</span><br><span class="line">      <span class="attr">script</span>: path.<span class="title function_">join</span>(<span class="variable constant_">CURRENT</span>, <span class="string">&#x27;node_modules&#x27;</span>, <span class="string">&#x27;next&#x27;</span>, <span class="string">&#x27;dist&#x27;</span>, <span class="string">&#x27;bin&#x27;</span>, <span class="string">&#x27;next&#x27;</span>),</span><br><span class="line">      <span class="attr">args</span>: <span class="string">`start -p <span class="subst">$&#123;APP_PORT&#125;</span>`</span>,</span><br><span class="line"></span><br><span class="line">      <span class="attr">exec_mode</span>: <span class="string">&#x27;fork&#x27;</span>,</span><br><span class="line">      <span class="attr">instances</span>: <span class="number">1</span>,</span><br><span class="line"></span><br><span class="line">      <span class="attr">autorestart</span>: <span class="literal">true</span>,</span><br><span class="line">      <span class="attr">max_restarts</span>: <span class="number">10</span>,</span><br><span class="line">      <span class="attr">min_uptime</span>: <span class="string">&#x27;20s&#x27;</span>,</span><br><span class="line">      <span class="attr">max_memory_restart</span>: <span class="string">&#x27;800M&#x27;</span>,</span><br><span class="line">      <span class="attr">kill_timeout</span>: <span class="number">5000</span>,</span><br><span class="line">      <span class="attr">listen_timeout</span>: <span class="number">10000</span>,</span><br><span class="line"></span><br><span class="line">      <span class="attr">env</span>: &#123;</span><br><span class="line">        <span class="attr">NODE_ENV</span>: <span class="string">&#x27;production&#x27;</span>,</span><br><span class="line">        <span class="attr">PORT</span>: <span class="variable constant_">APP_PORT</span>,</span><br><span class="line">      &#125;,</span><br><span class="line"></span><br><span class="line">      <span class="attr">merge_logs</span>: <span class="literal">true</span>,</span><br><span class="line">      <span class="attr">time</span>: <span class="literal">true</span>,</span><br><span class="line">    &#125;,</span><br><span class="line">  ],</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>直接指向 <code>node_modules/next/dist/bin/next</code> 而不是 <code>npm start</code>，少套一层 shell，pm2 能更准确地拿到真实进程，重启和信号处理也更干净。</p>
+<p>几个参数是踩过坑之后加的：<code>max_memory_restart: &#39;800M&#39;</code> 防内存泄漏把整台机器拖死；<code>min_uptime: &#39;20s&#39;</code> 配合 <code>max_restarts</code>，避免「启动即崩溃 → 无限重启」的死循环；<code>kill_timeout</code> 和 <code>listen_timeout</code> 给优雅退出和冷启动留出时间，不然偶尔会被误判为启动失败。</p>
+<h2 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h2><p>整套流程的思路就一句话：<strong>把构建从生产机搬到流水线，服务器只做「解压 + 重启」两件事。</strong></p>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -1464,107 +1565,8 @@ let setCount = _useState[1]
 
 
 
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://renascence.github.io/2018/03/10/react-router-v4-code-split/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Logging">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Logging的博客">
-      <meta itemprop="description" content="讲道理此处应有描述，可是我不讲道理。">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Logging的博客">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2018/03/10/react-router-v4-code-split/" class="post-title-link" itemprop="url">react-router v4 code split</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">发表于</span>
-
-      <time title="创建时间：2018-03-10 20:38:44" itemprop="dateCreated datePublished" datetime="2018-03-10T20:38:44+08:00">2018-03-10</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar-check"></i>
-      </span>
-      <span class="post-meta-item-text">更新于</span>
-      <time title="修改时间：2026-09-04 16:35:42" itemprop="dateModified" datetime="2026-09-04T16:35:42+08:00">2026-09-04</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h2 id="为什么需要code-split"><a href="#为什么需要code-split" class="headerlink" title="为什么需要code split"></a>为什么需要code split</h2><p>现在越来越多的网页应用都变成了spa，spa的用户体验自然是比传统网页好。但是随着项目越来越大，而spa又是一次性将全部代码下载至本地，所以用户在首屏浏览的等待时间可能会过长，这时候我们就需要使用到代码分割（code split）。代码分割可以在用户跳转页面时根据路由加载对应页面的文件，这样就减小了首次下载的文件体积，缩短白屏时间。</p>
-<h2 id="bundle-loader"><a href="#bundle-loader" class="headerlink" title="bundle-loader"></a>bundle-loader</h2><p>这是webpack官方用来分割代码的插件，在现有项目中使用这个插件需要如下几步操作：</p>
-<ul>
-<li>安装（废话。。。）</li>
-</ul>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">npm i bundle-loader --save</span><br></pre></td></tr></table></figure>
-
-<ul>
-<li>在webpack中配置插件</li>
-</ul>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line">module: &#123;</span><br><span class="line">  rules: [&#123;</span><br><span class="line">    test: /\.js$/,</span><br><span class="line">    exclude: /node_modules/,</span><br><span class="line">    loader: &#x27;babel-loader&#x27;, // 添加bundle-loader</span><br><span class="line">    query: &#123;</span><br><span class="line">      plugins: [</span><br><span class="line">        [&#x27;import&#x27;, [&#123; libraryName: &quot;antd&quot;, style: true &#125;]],</span><br><span class="line">      ]</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;, &#123;</span><br><span class="line">    test: /\.css$/,</span><br><span class="line">    loader: &#x27;style-loader!css-loader&#x27;</span><br><span class="line">  &#125;, &#123;</span><br><span class="line">    test: /\.less$/,</span><br><span class="line">    use: [&#123;</span><br><span class="line">      loader: &quot;style-loader&quot;</span><br><span class="line">    &#125;, &#123;</span><br><span class="line">      loader: &quot;css-loader&quot;</span><br><span class="line">    &#125;, &#123;</span><br><span class="line">      loader: &quot;less-loader&quot;</span><br><span class="line">    &#125;]</span><br><span class="line">  &#125;],</span><br><span class="line">&#125;,</span><br></pre></td></tr></table></figure>
-
-<ul>
-<li>插件的使用</li>
-</ul>
-<p>我们先需要定义一个组件</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><span class="line">import React, &#123; Component &#125; from &#x27;react&#x27;;</span><br><span class="line"></span><br><span class="line">class Bundle extends Component &#123;</span><br><span class="line">  constructor() &#123;</span><br><span class="line">    super()</span><br><span class="line">    this.state = &#123;</span><br><span class="line">      mod: null</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;</span><br><span class="line"></span><br><span class="line">  componentDidMount() &#123;</span><br><span class="line">    this.props.load((mod) =&gt; &#123;</span><br><span class="line">      this.setState(&#123;</span><br><span class="line">        mod: mod.default || mod</span><br><span class="line">      &#125;)</span><br><span class="line">    &#125;)</span><br><span class="line">  &#125;</span><br><span class="line"></span><br><span class="line">  render() &#123;</span><br><span class="line">    return (</span><br><span class="line">      this.state.mod ? this.props.children(this.state.mod) : null</span><br><span class="line">    )</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">export default Bundle;</span><br><span class="line"></span><br></pre></td></tr></table></figure>
-
-<p>然后在路由组件中给我们需要分割的组件做如下操作：</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line">import Bundle from &#x27;./components/bundle/Bundle&#x27;;</span><br><span class="line"> &lt;div&gt;</span><br><span class="line">  &lt;Route</span><br><span class="line">    path=&quot;/&quot;</span><br><span class="line">    exact</span><br><span class="line">    render=&#123;() =&gt; (</span><br><span class="line">      &lt;Bundle load=&#123;require(&#x27;bundle-loader?lazy!./components/home/Home&#x27;)&#125;&gt;</span><br><span class="line">        &#123;Home =&gt; &lt;Home /&gt;&#125;</span><br><span class="line">      &lt;/Bundle&gt;)</span><br><span class="line">    &#125;</span><br><span class="line">  /&gt;</span><br><span class="line">   &lt;Route</span><br><span class="line">    path=&quot;/movieDetail/:id&quot;</span><br><span class="line">    exact</span><br><span class="line">    render=&#123;props =&gt; ( // 如果需要route组件提供相关的props则需要传入此参数</span><br><span class="line">      &lt;Bundle load=&#123;require(&#x27;bundle-loader?lazy!./components/movieDetail/MovieDetail&#x27;)&#125;&gt;</span><br><span class="line">        &#123;MovieDetail =&gt; &lt;MovieDetail &#123;...props&#125; /&gt;&#125;</span><br><span class="line">      &lt;/Bundle&gt;)</span><br><span class="line">    &#125;</span><br><span class="line">  /&gt;</span><br><span class="line">  &lt;/div&gt;</span><br></pre></td></tr></table></figure>
-
-<p>接下来执行</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">npm run build </span><br></pre></td></tr></table></figure>
-<p>就可以看到代码成功被分割的情况啦～<br>  <img src="https://raw.githubusercontent.com/Renascence/Renascence.github.io/hexo/source/_posts/img/codeSplit.png" alt="分割代码后打包效果"></p>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
   <nav class="pagination">
-    <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><a class="extend next" rel="next" title="下一页" aria-label="下一页" href="/page/2/"><i class="fa fa-angle-right"></i></a>
+    <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><a class="page-number" href="/page/3/">3</a><a class="extend next" rel="next" title="下一页" aria-label="下一页" href="/page/2/"><i class="fa fa-angle-right"></i></a>
   </nav>
 
 </div>

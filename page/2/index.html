@@ -143,12 +143,12 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">20</span>
+          <span class="site-state-item-count">21</span>
           <span class="site-state-item-name">日志</span>
         </a>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">10</span>
+        <span class="site-state-item-count">11</span>
         <span class="site-state-item-name">标签</span>
       </div>
   </nav>
@@ -170,6 +170,105 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://renascence.github.io/2018/03/10/react-router-v4-code-split/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Logging">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Logging的博客">
+      <meta itemprop="description" content="讲道理此处应有描述，可是我不讲道理。">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Logging的博客">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2018/03/10/react-router-v4-code-split/" class="post-title-link" itemprop="url">react-router v4 code split</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2018-03-10 20:38:44" itemprop="dateCreated datePublished" datetime="2018-03-10T20:38:44+08:00">2018-03-10</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar-check"></i>
+      </span>
+      <span class="post-meta-item-text">更新于</span>
+      <time title="修改时间：2026-09-04 16:35:42" itemprop="dateModified" datetime="2026-09-04T16:35:42+08:00">2026-09-04</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h2 id="为什么需要code-split"><a href="#为什么需要code-split" class="headerlink" title="为什么需要code split"></a>为什么需要code split</h2><p>现在越来越多的网页应用都变成了spa，spa的用户体验自然是比传统网页好。但是随着项目越来越大，而spa又是一次性将全部代码下载至本地，所以用户在首屏浏览的等待时间可能会过长，这时候我们就需要使用到代码分割（code split）。代码分割可以在用户跳转页面时根据路由加载对应页面的文件，这样就减小了首次下载的文件体积，缩短白屏时间。</p>
+<h2 id="bundle-loader"><a href="#bundle-loader" class="headerlink" title="bundle-loader"></a>bundle-loader</h2><p>这是webpack官方用来分割代码的插件，在现有项目中使用这个插件需要如下几步操作：</p>
+<ul>
+<li>安装（废话。。。）</li>
+</ul>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">npm i bundle-loader --save</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>在webpack中配置插件</li>
+</ul>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line">module: &#123;</span><br><span class="line">  rules: [&#123;</span><br><span class="line">    test: /\.js$/,</span><br><span class="line">    exclude: /node_modules/,</span><br><span class="line">    loader: &#x27;babel-loader&#x27;, // 添加bundle-loader</span><br><span class="line">    query: &#123;</span><br><span class="line">      plugins: [</span><br><span class="line">        [&#x27;import&#x27;, [&#123; libraryName: &quot;antd&quot;, style: true &#125;]],</span><br><span class="line">      ]</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;, &#123;</span><br><span class="line">    test: /\.css$/,</span><br><span class="line">    loader: &#x27;style-loader!css-loader&#x27;</span><br><span class="line">  &#125;, &#123;</span><br><span class="line">    test: /\.less$/,</span><br><span class="line">    use: [&#123;</span><br><span class="line">      loader: &quot;style-loader&quot;</span><br><span class="line">    &#125;, &#123;</span><br><span class="line">      loader: &quot;css-loader&quot;</span><br><span class="line">    &#125;, &#123;</span><br><span class="line">      loader: &quot;less-loader&quot;</span><br><span class="line">    &#125;]</span><br><span class="line">  &#125;],</span><br><span class="line">&#125;,</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>插件的使用</li>
+</ul>
+<p>我们先需要定义一个组件</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><span class="line">import React, &#123; Component &#125; from &#x27;react&#x27;;</span><br><span class="line"></span><br><span class="line">class Bundle extends Component &#123;</span><br><span class="line">  constructor() &#123;</span><br><span class="line">    super()</span><br><span class="line">    this.state = &#123;</span><br><span class="line">      mod: null</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;</span><br><span class="line"></span><br><span class="line">  componentDidMount() &#123;</span><br><span class="line">    this.props.load((mod) =&gt; &#123;</span><br><span class="line">      this.setState(&#123;</span><br><span class="line">        mod: mod.default || mod</span><br><span class="line">      &#125;)</span><br><span class="line">    &#125;)</span><br><span class="line">  &#125;</span><br><span class="line"></span><br><span class="line">  render() &#123;</span><br><span class="line">    return (</span><br><span class="line">      this.state.mod ? this.props.children(this.state.mod) : null</span><br><span class="line">    )</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">export default Bundle;</span><br><span class="line"></span><br></pre></td></tr></table></figure>
+
+<p>然后在路由组件中给我们需要分割的组件做如下操作：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line">import Bundle from &#x27;./components/bundle/Bundle&#x27;;</span><br><span class="line"> &lt;div&gt;</span><br><span class="line">  &lt;Route</span><br><span class="line">    path=&quot;/&quot;</span><br><span class="line">    exact</span><br><span class="line">    render=&#123;() =&gt; (</span><br><span class="line">      &lt;Bundle load=&#123;require(&#x27;bundle-loader?lazy!./components/home/Home&#x27;)&#125;&gt;</span><br><span class="line">        &#123;Home =&gt; &lt;Home /&gt;&#125;</span><br><span class="line">      &lt;/Bundle&gt;)</span><br><span class="line">    &#125;</span><br><span class="line">  /&gt;</span><br><span class="line">   &lt;Route</span><br><span class="line">    path=&quot;/movieDetail/:id&quot;</span><br><span class="line">    exact</span><br><span class="line">    render=&#123;props =&gt; ( // 如果需要route组件提供相关的props则需要传入此参数</span><br><span class="line">      &lt;Bundle load=&#123;require(&#x27;bundle-loader?lazy!./components/movieDetail/MovieDetail&#x27;)&#125;&gt;</span><br><span class="line">        &#123;MovieDetail =&gt; &lt;MovieDetail &#123;...props&#125; /&gt;&#125;</span><br><span class="line">      &lt;/Bundle&gt;)</span><br><span class="line">    &#125;</span><br><span class="line">  /&gt;</span><br><span class="line">  &lt;/div&gt;</span><br></pre></td></tr></table></figure>
+
+<p>接下来执行</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">npm run build </span><br></pre></td></tr></table></figure>
+<p>就可以看到代码成功被分割的情况啦～<br>  <img src="https://raw.githubusercontent.com/Renascence/Renascence.github.io/hexo/source/_posts/img/codeSplit.png" alt="分割代码后打包效果"></p>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -1167,84 +1266,8 @@
 
 
 
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://renascence.github.io/2017/04/07/%E4%B8%AA%E4%BA%BA%E5%8D%9A%E5%AE%A2%E5%BB%BA%E7%AB%8B%EF%BD%9E/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Logging">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Logging的博客">
-      <meta itemprop="description" content="讲道理此处应有描述，可是我不讲道理。">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Logging的博客">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2017/04/07/%E4%B8%AA%E4%BA%BA%E5%8D%9A%E5%AE%A2%E5%BB%BA%E7%AB%8B%EF%BD%9E/" class="post-title-link" itemprop="url">个人博客建立～</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">发表于</span>
-
-      <time title="创建时间：2017-04-07 10:33:27" itemprop="dateCreated datePublished" datetime="2017-04-07T10:33:27+08:00">2017-04-07</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar-check"></i>
-      </span>
-      <span class="post-meta-item-text">更新于</span>
-      <time title="修改时间：2026-09-04 16:35:42" itemprop="dateModified" datetime="2026-09-04T16:35:42+08:00">2026-09-04</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <p>刚刚建立个人博客，没啥新的文章，搬点旧文章凑个数（囧）</p>
-<h3 id="SailsJS连接mysql数据库"><a href="#SailsJS连接mysql数据库" class="headerlink" title="SailsJS连接mysql数据库"></a><a href="#SailsJS%E8%BF%9E%E6%8E%A5mysql%E6%95%B0%E6%8D%AE%E5%BA%93" title="SailsJS连接mysql数据库"></a><a target="_blank" rel="noopener" href="http://blog.csdn.net/genius_s_/article/details/51429280">SailsJS连接mysql数据库</a></h3><h3 id="js实现的简单网页贪吃蛇"><a href="#js实现的简单网页贪吃蛇" class="headerlink" title="js实现的简单网页贪吃蛇"></a><a href="#js%E5%AE%9E%E7%8E%B0%E7%9A%84%E7%AE%80%E5%8D%95%E7%BD%91%E9%A1%B5%E8%B4%AA%E5%90%83%E8%9B%87" title="js实现的简单网页贪吃蛇"></a><a target="_blank" rel="noopener" href="http://blog.csdn.net/genius_s_/article/details/48396593">js实现的简单网页贪吃蛇</a></h3><h3 id="getElementsByClassName的低版本浏览器兼容方法"><a href="#getElementsByClassName的低版本浏览器兼容方法" class="headerlink" title="getElementsByClassName的低版本浏览器兼容方法"></a><a href="#getElementsByClassName%E7%9A%84%E4%BD%8E%E7%89%88%E6%9C%AC%E6%B5%8F%E8%A7%88%E5%99%A8%E5%85%BC%E5%AE%B9%E6%96%B9%E6%B3%95" title="getElementsByClassName的低版本浏览器兼容方法"></a><a target="_blank" rel="noopener" href="http://blog.csdn.net/genius_s_/article/details/46843741">getElementsByClassName的低版本浏览器兼容方法</a></h3><h3 id="Python的几个小程序"><a href="#Python的几个小程序" class="headerlink" title="Python的几个小程序"></a><a href="#Python%E7%9A%84%E5%87%A0%E4%B8%AA%E5%B0%8F%E7%A8%8B%E5%BA%8F" title="Python的几个小程序"></a><a target="_blank" rel="noopener" href="http://blog.csdn.net/genius_s_/article/details/46010669">Python的几个小程序</a></h3>
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
   <nav class="pagination">
-    <a class="extend prev" rel="prev" title="上一页" aria-label="上一页" href="/"><i class="fa fa-angle-left"></i></a><a class="page-number" href="/">1</a><span class="page-number current">2</span>
+    <a class="extend prev" rel="prev" title="上一页" aria-label="上一页" href="/"><i class="fa fa-angle-left"></i></a><a class="page-number" href="/">1</a><span class="page-number current">2</span><a class="page-number" href="/page/3/">3</a><a class="extend next" rel="next" title="下一页" aria-label="下一页" href="/page/3/"><i class="fa fa-angle-right"></i></a>
   </nav>
 
 </div>

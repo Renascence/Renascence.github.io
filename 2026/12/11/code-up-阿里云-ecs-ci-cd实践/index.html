@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"renascence.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="先吐槽一句阿里云 ECS 的定价：第一年 99，第二年 300 多，第三年 600 多。老机器不打算续费了，正好趁迁移到新的 99 元服务器，把部署流程也一起重做一遍。 之前的部署方式Codeup 流水线跑完之后，直接 SSH 到服务器上执行脚本：拉最新代码 → 安装依赖 → 打包 → systemctl restart 重启服务。 问题很明显——构建这一步压在了生产机上。npm install">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Codeup + 阿里云 ECS 的 CI&#x2F;CD 实践">
+<meta property="og:url" content="https://renascence.github.io/2026/12/11/code-up-%E9%98%BF%E9%87%8C%E4%BA%91-ecs-ci-cd%E5%AE%9E%E8%B7%B5/index.html">
+<meta property="og:site_name" content="Logging的博客">
+<meta property="og:description" content="先吐槽一句阿里云 ECS 的定价：第一年 99，第二年 300 多，第三年 600 多。老机器不打算续费了，正好趁迁移到新的 99 元服务器，把部署流程也一起重做一遍。 之前的部署方式Codeup 流水线跑完之后，直接 SSH 到服务器上执行脚本：拉最新代码 → 安装依赖 → 打包 → systemctl restart 重启服务。 问题很明显——构建这一步压在了生产机上。npm install">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-11T05:07:05.000Z">
+<meta property="article:modified_time" content="2026-12-11T05:40:51.634Z">
+<meta property="article:author" content="Logging">
+<meta property="article:tag" content="ci&#x2F;cd 阿里云 nextjs pm2">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://renascence.github.io/2026/12/11/code-up-%E9%98%BF%E9%87%8C%E4%BA%91-ecs-ci-cd%E5%AE%9E%E8%B7%B5/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://renascence.github.io/2026/12/11/code-up-%E9%98%BF%E9%87%8C%E4%BA%91-ecs-ci-cd%E5%AE%9E%E8%B7%B5/","path":"2026/12/11/code-up-阿里云-ecs-ci-cd实践/","title":"Codeup + 阿里云 ECS 的 CI/CD 实践"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Codeup + 阿里云 ECS 的 CI/CD 实践 | Logging的博客</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"cdn":"https://cdn.bootcdn.net/ajax/libs/mermaid/10.9.1/mermaid.min.js","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Logging的博客</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">https://github.com/Renascence</p>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B9%8B%E5%89%8D%E7%9A%84%E9%83%A8%E7%BD%B2%E6%96%B9%E5%BC%8F"><span class="nav-number">1.</span> <span class="nav-text">之前的部署方式</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%8E%B0%E5%9C%A8%E7%9A%84%E9%83%A8%E7%BD%B2%E6%96%B9%E5%BC%8F"><span class="nav-number">2.</span> <span class="nav-text">现在的部署方式</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E6%B5%81%E6%B0%B4%E7%BA%BF%E9%87%8C%E7%9A%84%E6%89%93%E5%8C%85%E6%AD%A5%E9%AA%A4"><span class="nav-number">3.</span> <span class="nav-text">一、流水线里的打包步骤</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E4%B8%BB%E6%9C%BA%E9%83%A8%E7%BD%B2%E8%84%9A%E6%9C%AC"><span class="nav-number">4.</span> <span class="nav-text">二、主机部署脚本</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81%E4%BB%93%E5%BA%93%E5%86%85%E7%9A%84-deploy-sh"><span class="nav-number">5.</span> <span class="nav-text">三、仓库内的 deploy.sh</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81pm2-%E9%85%8D%E7%BD%AE"><span class="nav-number">6.</span> <span class="nav-text">四、pm2 配置</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%B0%8F%E7%BB%93"><span class="nav-number">7.</span> <span class="nav-text">小结</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">Logging</p>
+  <div class="site-description" itemprop="description">讲道理此处应有描述，可是我不讲道理。</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">21</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+        <span class="site-state-item-count">11</span>
+        <span class="site-state-item-name">标签</span>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/Renascence" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;Renascence" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://renascence.github.io/2026/12/11/code-up-%E9%98%BF%E9%87%8C%E4%BA%91-ecs-ci-cd%E5%AE%9E%E8%B7%B5/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Logging">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Logging的博客">
+      <meta itemprop="description" content="讲道理此处应有描述，可是我不讲道理。">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Codeup + 阿里云 ECS 的 CI&#x2F;CD 实践 | Logging的博客">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Codeup + 阿里云 ECS 的 CI/CD 实践
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-11 13:07:05 / 修改时间：13:40:51" itemprop="dateCreated datePublished" datetime="2026-12-11T13:07:05+08:00">2026-12-11</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>先吐槽一句阿里云 ECS 的定价：第一年 99，第二年 300 多，第三年 600 多。老机器不打算续费了，正好趁迁移到新的 99 元服务器，把部署流程也一起重做一遍。</p>
+<h2 id="之前的部署方式"><a href="#之前的部署方式" class="headerlink" title="之前的部署方式"></a>之前的部署方式</h2><p>Codeup 流水线跑完之后，直接 SSH 到服务器上执行脚本：拉最新代码 → 安装依赖 → 打包 → <code>systemctl restart</code> 重启服务。</p>
+<p>问题很明显——构建这一步压在了生产机上。<code>npm install</code> 和 <code>next build</code> 期间 CPU、内存被吃满，服务响应肉眼可见地变慢，一次发布的中断时长完全取决于机器性能，机器越差拖得越久。</p>
+<h2 id="现在的部署方式"><a href="#现在的部署方式" class="headerlink" title="现在的部署方式"></a>现在的部署方式</h2><p>把构建挪进流水线，服务器只负责接收产物：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">Codeup 流水线</span><br><span class="line">  ├─ 安装依赖</span><br><span class="line">  ├─ 构建（npm run build）</span><br><span class="line">  ├─ 收拢产物 → 打成 package.tgz</span><br><span class="line">  └─ 推送到 ECS 主机</span><br><span class="line">        └─ 解压 → pm2 重启</span><br></pre></td></tr></table></figure>
+
+<p>这样改有两个直接收益：</p>
+<ul>
+<li>服务器不再拉代码、不再执行构建，发布期间的服务中断时间从「几分钟」压缩到「几秒」；</li>
+<li>用 pm2 代替 systemctl，看日志、看进程状态、做进程守护都顺手得多。</li>
+</ul>
+<h2 id="一、流水线里的打包步骤"><a href="#一、流水线里的打包步骤" class="headerlink" title="一、流水线里的打包步骤"></a>一、流水线里的打包步骤</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">npm run build</span><br><span class="line">npm prune --omit=dev</span><br><span class="line"></span><br><span class="line"><span class="built_in">rm</span> -rf output &amp;&amp; <span class="built_in">mkdir</span> -p output</span><br><span class="line"><span class="built_in">mv</span> .next public node_modules package.json package-lock.json next.config.ts tsconfig.json deploy output/</span><br></pre></td></tr></table></figure>
+
+<p><code>npm prune --omit=dev</code> 先把 devDependencies 剔掉，避免把 webpack、typescript 这类只在构建期需要的依赖一起搬到服务器上。接着把所有运行时需要的东西收拢到 <code>output/</code> 目录，后续由流水线以这个目录为产物打成 <code>package.tgz</code> 分发到主机。</p>
+<h2 id="二、主机部署脚本"><a href="#二、主机部署脚本" class="headerlink" title="二、主机部署脚本"></a>二、主机部署脚本</h2><p>这段脚本配在流水线的「主机部署」步骤里，由 Codeup 在已关联的 ECS 上直接执行。因为测试环境和正式环境跑在同一台机器上，所以靠环境变量区分目录和端口：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#!/bin/bash</span></span><br><span class="line"><span class="built_in">set</span> -e</span><br><span class="line"></span><br><span class="line"><span class="built_in">export</span> NVM_DIR=<span class="string">&quot;<span class="variable">$HOME</span>/.nvm&quot;</span></span><br><span class="line">[ -s <span class="string">&quot;<span class="variable">$NVM_DIR</span>/nvm.sh&quot;</span> ] &amp;&amp; \. <span class="string">&quot;<span class="variable">$NVM_DIR</span>/nvm.sh&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="built_in">export</span> APP_DIR=<span class="string">&quot;/home/crm/app&quot;</span></span><br><span class="line"><span class="built_in">export</span> PACKAGE_PATH=<span class="string">&quot;/home/crm/package.tgz&quot;</span></span><br><span class="line"><span class="built_in">export</span> BACKUP_DIR=<span class="string">&quot;/home/crm/backup&quot;</span></span><br><span class="line"><span class="built_in">export</span> LOG_DIR=<span class="string">&quot;/home/crm/logs&quot;</span></span><br><span class="line"><span class="built_in">export</span> APP_NAME=<span class="string">&quot;crm-app&quot;</span></span><br><span class="line"><span class="built_in">export</span> APP_PORT=<span class="string">&#x27;3000&#x27;</span></span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="comment"># 首次部署需要先解压出 deploy.sh；后续部署 deploy.sh 会自己处理</span></span><br><span class="line"><span class="keyword">if</span> [ ! -f <span class="string">&quot;<span class="variable">$APP_DIR</span>/deploy/deploy.sh&quot;</span> ]; <span class="keyword">then</span></span><br><span class="line">  <span class="built_in">mkdir</span> -p <span class="variable">$APP_DIR</span></span><br><span class="line">  tar zxvf <span class="variable">$PACKAGE_PATH</span> -C <span class="variable">$APP_DIR</span>/</span><br><span class="line"><span class="keyword">fi</span></span><br><span class="line"></span><br><span class="line"><span class="built_in">cd</span> <span class="variable">$APP_DIR</span></span><br><span class="line">sh deploy/deploy.sh</span><br></pre></td></tr></table></figure>
+
+<p>注意中间那个 <code>if</code>：它解决的是「鸡生蛋」问题——首次部署时服务器上还没有部署脚本，得先解压一次把 <code>deploy/deploy.sh</code> 放上去；之后脚本已经在机器上，就交给它自己完成后续动作。顺带一提，加载 nvm 也是必须的，非交互式 shell 里没有 nvm 环境，pm2 和 node 都找不到。</p>
+<h2 id="三、仓库内的-deploy-sh"><a href="#三、仓库内的-deploy-sh" class="headerlink" title="三、仓库内的 deploy.sh"></a>三、仓库内的 deploy.sh</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#!/bin/bash</span></span><br><span class="line"><span class="built_in">set</span> -e</span><br><span class="line"></span><br><span class="line"><span class="comment"># 1. 删除旧版本（先离开目录，避免 process.cwd 失效）</span></span><br><span class="line"><span class="built_in">cd</span> /tmp</span><br><span class="line"><span class="built_in">rm</span> -rf <span class="variable">$APP_DIR</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 2. 解压新版本</span></span><br><span class="line"><span class="built_in">mkdir</span> -p <span class="variable">$APP_DIR</span></span><br><span class="line">tar zxvf <span class="variable">$PACKAGE_PATH</span> -C <span class="variable">$APP_DIR</span>/</span><br><span class="line"><span class="built_in">cd</span> <span class="variable">$APP_DIR</span></span><br><span class="line">npm install-scripts approve sharp</span><br><span class="line">npm install-scripts approve core-js</span><br><span class="line">npm install --production</span><br><span class="line"></span><br><span class="line"><span class="comment"># 3. 清理 pm2 日志（按需开启）</span></span><br><span class="line"><span class="comment"># pm2 flush</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 4. 重启服务</span></span><br><span class="line">pm2 startOrReload deploy/ecosystem.config.js</span><br><span class="line">pm2 save</span><br><span class="line"></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;部署完成&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>几个细节值得说明：</p>
+<ul>
+<li>第一行 <code>cd /tmp</code> 不是随便写的。如果当前工作目录就在 <code>$APP_DIR</code> 里，<code>rm -rf $APP_DIR</code> 之后 cwd 会失效，后续所有相对路径都会报错。</li>
+<li>解压完补一次依赖安装，是为了让 <code>sharp</code>、<code>core-js</code> 这类带原生二进制或 postinstall 的包与服务器环境对齐。</li>
+<li>用 <code>startOrReload</code> 而不是 <code>restart</code>：进程不存在时它等同于 start，存在则平滑 reload，脚本可以反复执行而不会因为「进程没启动过」失败。</li>
+<li><code>pm2 save</code> 别漏，否则机器重启后进程列表会丢。</li>
+</ul>
+<h2 id="四、pm2-配置"><a href="#四、pm2-配置" class="headerlink" title="四、pm2 配置"></a>四、pm2 配置</h2><figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> path = <span class="built_in">require</span>(<span class="string">&#x27;path&#x27;</span>);</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="variable constant_">APP_ROOT</span> = process.<span class="property">env</span>.<span class="property">APP_ROOT</span> || <span class="string">&#x27;/home/crm/cicdtest&#x27;</span>;</span><br><span class="line"><span class="keyword">const</span> <span class="variable constant_">APP_NAME</span> = process.<span class="property">env</span>.<span class="property">APP_NAME</span> || <span class="string">&#x27;myapp&#x27;</span>;</span><br><span class="line"><span class="keyword">const</span> <span class="variable constant_">APP_PORT</span> = process.<span class="property">env</span>.<span class="property">APP_PORT</span> || <span class="string">&#x27;3000&#x27;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="variable constant_">CURRENT</span> = <span class="variable constant_">APP_ROOT</span>;</span><br><span class="line"></span><br><span class="line"><span class="variable language_">module</span>.<span class="property">exports</span> = &#123;</span><br><span class="line">  <span class="attr">apps</span>: [</span><br><span class="line">    &#123;</span><br><span class="line">      <span class="attr">name</span>: <span class="variable constant_">APP_NAME</span>,</span><br><span class="line">      <span class="attr">cwd</span>: <span class="variable constant_">CURRENT</span>,</span><br><span class="line">      <span class="attr">script</span>: path.<span class="title function_">join</span>(<span class="variable constant_">CURRENT</span>, <span class="string">&#x27;node_modules&#x27;</span>, <span class="string">&#x27;next&#x27;</span>, <span class="string">&#x27;dist&#x27;</span>, <span class="string">&#x27;bin&#x27;</span>, <span class="string">&#x27;next&#x27;</span>),</span><br><span class="line">      <span class="attr">args</span>: <span class="string">`start -p <span class="subst">$&#123;APP_PORT&#125;</span>`</span>,</span><br><span class="line"></span><br><span class="line">      <span class="attr">exec_mode</span>: <span class="string">&#x27;fork&#x27;</span>,</span><br><span class="line">      <span class="attr">instances</span>: <span class="number">1</span>,</span><br><span class="line"></span><br><span class="line">      <span class="attr">autorestart</span>: <span class="literal">true</span>,</span><br><span class="line">      <span class="attr">max_restarts</span>: <span class="number">10</span>,</span><br><span class="line">      <span class="attr">min_uptime</span>: <span class="string">&#x27;20s&#x27;</span>,</span><br><span class="line">      <span class="attr">max_memory_restart</span>: <span class="string">&#x27;800M&#x27;</span>,</span><br><span class="line">      <span class="attr">kill_timeout</span>: <span class="number">5000</span>,</span><br><span class="line">      <span class="attr">listen_timeout</span>: <span class="number">10000</span>,</span><br><span class="line"></span><br><span class="line">      <span class="attr">env</span>: &#123;</span><br><span class="line">        <span class="attr">NODE_ENV</span>: <span class="string">&#x27;production&#x27;</span>,</span><br><span class="line">        <span class="attr">PORT</span>: <span class="variable constant_">APP_PORT</span>,</span><br><span class="line">      &#125;,</span><br><span class="line"></span><br><span class="line">      <span class="attr">merge_logs</span>: <span class="literal">true</span>,</span><br><span class="line">      <span class="attr">time</span>: <span class="literal">true</span>,</span><br><span class="line">    &#125;,</span><br><span class="line">  ],</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>直接指向 <code>node_modules/next/dist/bin/next</code> 而不是 <code>npm start</code>，少套一层 shell，pm2 能更准确地拿到真实进程，重启和信号处理也更干净。</p>
+<p>几个参数是踩过坑之后加的：<code>max_memory_restart: &#39;800M&#39;</code> 防内存泄漏把整台机器拖死；<code>min_uptime: &#39;20s&#39;</code> 配合 <code>max_restarts</code>，避免「启动即崩溃 → 无限重启」的死循环；<code>kill_timeout</code> 和 <code>listen_timeout</code> 给优雅退出和冷启动留出时间，不然偶尔会被误判为启动失败。</p>
+<h2 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h2><p>整套流程的思路就一句话：<strong>把构建从生产机搬到流水线，服务器只做「解压 + 重启」两件事。</strong></p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/ci-cd-%E9%98%BF%E9%87%8C%E4%BA%91-nextjs-pm2/" rel="tag"># ci/cd 阿里云 nextjs pm2</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/09/20/%E5%9F%8B%E7%82%B9%E6%96%B9%E6%A1%88%E5%AE%9E%E7%8E%B0/" rel="prev" title="埋点方案实现">
+                  <i class="fa fa-angle-left"></i> 埋点方案实现
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">Logging</span>
+  </div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/muse/" rel="noopener" target="_blank">NexT.Muse</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>
